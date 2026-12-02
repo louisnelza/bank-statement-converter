@@ -276,6 +276,15 @@ def extract_transactions(pdf_path):
 
 SAGE_MIN_ROWS = 16  # Sage One ZA pads to at least 16 data rows
 
+def csv_safe(text):
+    """
+    Stop spreadsheet and accounting apps treating text as a formula.
+    Cells starting with = + - @ can be run as formulas when a CSV is opened
+    ("CSV injection"), so they are prefixed with an apostrophe.
+    """
+    return "'" + text if text and text[0] in "=+-@\t\r" else text
+
+
 def write_sage_csv(transactions, output_path):
     """Write Sage One ZA v2.0.0-compatible CSV: Date (DD/MM/YYYY), Description, Amount.
     Pads to a minimum of 16 data rows with blank trailing rows as required by Sage.
@@ -285,7 +294,7 @@ def write_sage_csv(transactions, output_path):
         writer = csv.writer(f)
         writer.writerow(["Date", "Description", "Amount"])
         for tx in transactions:
-            writer.writerow([tx["date"], tx["description"], f"{tx['amount']:.2f}"])
+            writer.writerow([tx["date"], csv_safe(tx["description"]), f"{tx['amount']:.2f}"])
         for _ in range(padding):
             writer.writerow(["", "", ""])
     print(f"\n✅  Done! {len(transactions)} transaction(s) written to: {output_path}")
@@ -313,6 +322,10 @@ def main():
         "--ask-password", action="store_true",
         help="Prompt for the PDF password without echoing it"
     )
+    parser.add_argument(
+        "--force", action="store_true",
+        help="Overwrite the output file if it already exists"
+    )
     args = parser.parse_args()
 
     if args.ask_password:
@@ -335,6 +348,11 @@ def main():
     else:
         base, _ = os.path.splitext(args.source)
         output = base + "_sage.csv"
+
+    if os.path.exists(output) and not args.force:
+        print(f"Error: output file already exists — {output}")
+        print("Choose another output path, or re-run with --force to overwrite it.")
+        sys.exit(1)
 
     tmp_dir  = None
     pdf_path = args.source

@@ -89,6 +89,8 @@ def convert_xls_to_xlsx(xls_path):
         )
 
     tmp_dir = tempfile.mkdtemp()
+    # Absolute path, so a file name starting with "-" is never read as an option
+    xls_path = os.path.abspath(xls_path)
     result = subprocess.run(
         [lo_exe, "--headless", "--convert-to", "xlsx", xls_path, "--outdir", tmp_dir],
         capture_output=True, text=True, timeout=60
@@ -190,6 +192,15 @@ def format_amount(value, thousands_sep):
     if thousands_sep:
         return f"{value:,.2f}"
     return f"{value:.2f}"
+
+
+def csv_safe(text):
+    """
+    Stop spreadsheet and accounting apps treating text as a formula.
+    Cells starting with = + - @ can be run as formulas when a CSV is opened
+    ("CSV injection"), so they are prefixed with an apostrophe.
+    """
+    return "'" + text if text and text[0] in "=+-@\t\r" else text
 
 
 def safe_float(value):
@@ -294,7 +305,7 @@ def transform(source_path, output_path, config):
                             val = resolve_cell_value(src_row, col_map, src_key, headers)
                             if val is not None and str(val).strip():
                                 parts.append(str(val).strip())
-                        out_row.append(desc_sep.join(parts))
+                        out_row.append(csv_safe(desc_sep.join(parts)))
 
                     elif col_type == "deposit":
                         # Positive amounts only
@@ -321,7 +332,7 @@ def transform(source_path, output_path, config):
                     elif col_type == "passthrough":
                         # Copy a source column as-is
                         raw = resolve_cell_value(src_row, col_map, col_def["source"], headers)
-                        out_row.append(str(raw).strip() if raw is not None else "")
+                        out_row.append(csv_safe(str(raw).strip()) if raw is not None else "")
 
                     else:
                         out_row.append("")
@@ -352,6 +363,10 @@ def main():
         "--config", default=DEFAULT_CONFIG,
         help=f"Path to JSON config file (default: {DEFAULT_CONFIG})"
     )
+    parser.add_argument(
+        "--force", action="store_true",
+        help="Overwrite the output file if it already exists"
+    )
     args = parser.parse_args()
 
     if not os.path.isfile(args.source):
@@ -367,6 +382,11 @@ def main():
     else:
         base, _ = os.path.splitext(args.source)
         output = base + "_converted.csv"
+
+    if os.path.exists(output) and not args.force:
+        print(f"Error: output file already exists — {output}")
+        print("Choose another output path, or re-run with --force to overwrite it.")
+        sys.exit(1)
 
     try:
         config = load_config(args.config)
