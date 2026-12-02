@@ -210,3 +210,6 @@ MIT
 - **Spreadsheet formulas are neutralised:** a description that starts with `=`, `+`, `-` or `@` gets a leading apostrophe in the CSV, so Excel and accounting software treat it as text.
 - Run the tests with `python -m unittest discover tests`. Install the requirements first.
 - See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
+
+## License
+MIT. See [LICENSE](LICENSE).
