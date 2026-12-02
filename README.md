@@ -201,3 +201,12 @@ Standard Bank locks PDF statements with the account holder's South African ID nu
 ## License
 
 MIT
+
+---
+
+## Safety notes
+- **Use fake data** in examples, issues and pull requests. Never commit a real statement or a converted CSV (`.gitignore` excludes them).
+- **Existing output files are never overwritten** unless you pass `--force`.
+- **Spreadsheet formulas are neutralised:** a description that starts with `=`, `+`, `-` or `@` gets a leading apostrophe in the CSV, so Excel and accounting software treat it as text.
+- Run the tests with `python -m unittest discover tests`. Install the requirements first.
+- See [SECURITY.md](SECURITY.md) for reporting vulnerabilities.
